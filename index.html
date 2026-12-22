@@ -54,6 +54,11 @@ main{padding-left:8px;padding-right:8px}
 .tbl-wrap table th,.tbl-wrap table td{padding-left:2px;padding-right:2px}
 #anbunResult table{font-size:.75rem}
 }
+/* 2026-12-23 候補: 361〜374px の按分の表のはみ出し対策（検証報告 低2）。360px以下の指定と同じ値を按分の表だけ374pxまで広げる */
+@media (max-width:374px){
+#anbunResult table{font-size:.75rem}
+#anbunResult .tbl-wrap table th,#anbunResult .tbl-wrap table td{padding-left:2px;padding-right:2px}
+}
 </style>
 </head>
 <body>
@@ -90,13 +95,13 @@ main{padding-left:8px;padding-right:8px}
 
 <div class="result" id="anbunResult" aria-live="polite"></div>
 <div class="small">
-<p><strong>経費にできる条件（2026年時点で確認）</strong>: 所得税法施行令第96条では、家事関連費のうち次のどちらかに当たる部分だけが必要経費になります。</p>
+<p><strong>経費にできる条件（2026年時点で確認）</strong>: 所得税法施行令第96条では、家事関連費のうち次のどちらかに当たる部分が必要経費になります。</p>
 <ul>
-<li>支出の<strong>主たる部分</strong>が業務に必要で、その部分を明らかに区分できる場合。「主たる部分」かどうかは、業務に必要な部分が<strong>50%を超えるか</strong>で判断するのが原則です（所得税基本通達45-2）。</li>
-<li>青色申告の方は、取引の記録などで業務に直接必要だったと明らかにできる部分（50%以下でも可）。</li>
+<li>支出の<strong>主たる部分</strong>が業務に必要で、その部分を明らかに区分できる場合。「主たる部分」かどうかは、業務に必要な部分が<strong>50%を超えるか</strong>で判定します（所得税基本通達45-2）。ただし同通達では、50%以下でも、必要な部分を明らかに区分できれば、その部分を経費にして差し支えないとされています（青色・白色の限定はありません）。</li>
+<li>青色申告の方（不動産所得・事業所得・山林所得）は、取引の記録などで業務に直接必要だったと明らかにできる部分（50%以下でも可）。</li>
 </ul>
-<p>同通達では、50%以下でも業務に必要な部分を明らかに区分できる場合は、その部分を経費にしてよいとされています。いずれも、割合を<strong>面積・時間・使用量などの合理的な基準で説明できること</strong>が前提です（割合の決め方は法令で一律に決まっていません）。</p>
-<p>出典: 所得税法施行令第96条、国税庁 タックスアンサー No.2210「やさしい必要経費の知識」 https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2210.htm 。<span class="tag">要確認</span> 所得税基本通達45-1・45-2 の原文は未取得のため、公開前に原文で確認します。</p>
+<p>割合は、<strong>面積・時間・使用量などの合理的な基準</strong>で説明できるようにしておきましょう（割合の決め方は法令で一律に決まっていません）。</p>
+<p>出典: 所得税法施行令第96条、所得税基本通達45-1・45-2 https://www.nta.go.jp/law/tsutatsu/kihon/shotoku/07/01.htm 、国税庁 タックスアンサー No.2210「やさしい必要経費の知識」 https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2210.htm</p>
 </div>
 </section>
 
@@ -313,7 +318,7 @@ if (typeof module !== "undefined") module.exports = Calc;
       html += "<tr><td></td><td class='num'>" + yen(res.amount) + "</td><td class='num'>" + res.ratio + "%" + (res.ratio > 0 && res.ratio <= 50 ? " ※" : "") + "</td><td class='num'>" + yen(res.business) + "</td></tr>";
     });
     html += "</tbody></table></div><p>経費にできる額の合計: <span class='big'>" + yen(sum) + "</span><br><small>支出の合計 " + yen(total) + " のうち。残りは私用分（経費にならない）です。</small></p>";
-    if (low) html += "<p class='small'>※ 業務の割合が50%以下の行があります。青色申告の方は記録で業務部分を示せれば経費にできます。白色申告の方は、業務に必要な部分を明らかに区分できる場合に限られます（下の「経費にできる条件」を参照）。</p>";
+    if (low) html += "<p class='small'>※ 業務の割合が50%以下の行があります。50%以下でも、業務に必要な部分を明らかに区分できれば、その部分は経費にして差し支えないとされています（青色・白色の限定はありません）。青色申告の方（不動産所得・事業所得・山林所得）は、取引の記録などで業務に直接必要だったと明らかにできる部分も対象です（下の「経費にできる条件」を参照）。</p>";
     $("anbunResult").innerHTML = html;
     // 費目名はテキストとして入れる（HTMLとして解釈させない）
     var cells = $("anbunResult").querySelectorAll("tbody tr td:first-child");
