@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 外部通信を禁止（入力値はこのページ内だけで計算し、どこにも送信しない） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>個人事業の経費・消費税計算</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1b;--sub:#5c5c58;--line:#dcdcd6;--accent:#1f6f5c;--warn-bg:#fff4d6;--warn-ink:#7a5200;--res-bg:#eef6f3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#21211f;--ink:#ecece8;--sub:#a8a8a2;--line:#3a3a37;--accent:#5cc2a6;--warn-bg:#3a2f12;--warn-ink:#f2cf7a;--res-bg:#1c2e29}}
+:root[data-theme="dark"]{--bg:#161615;--card:#21211f;--ink:#ecece8;--sub:#a8a8a2;--line:#3a3a37;--accent:#5cc2a6;--warn-bg:#3a2f12;--warn-ink:#f2cf7a;--res-bg:#1c2e29}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.7;overflow-wrap:anywhere;word-break:normal}
+main,section,.card,.result,.small,p,li,td,th{min-width:0;overflow-wrap:anywhere}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+h2{font-size:1.15rem;margin:0 0 12px}
+.lead{color:var(--sub);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 16px;margin:16px 0}
+.notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:10px 12px;font-size:.92rem}
+.tag{display:inline-block;background:var(--warn-bg);color:var(--warn-ink);font-size:.75rem;font-weight:700;border-radius:4px;padding:0 6px;margin-left:4px;vertical-align:middle}
+nav.tabs{display:flex;gap:8px;flex-wrap:wrap}
+nav.tabs button{flex:1;min-width:140px;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font-size:.95rem;cursor:pointer}
+nav.tabs button[aria-selected="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+label{display:block;font-size:.9rem;color:var(--sub);margin:10px 0 4px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:1rem}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.row{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+#shohiResult td:first-child,#shohiResult th:first-child{min-width:5.5em;overflow-wrap:normal;word-break:normal}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+#shohiResult th.num{white-space:normal}
+@media (max-width:520px){#shohiResult table{font-size:.78rem}#shohiResult th,#shohiResult td{padding:5px 2px}#shohiResult td:first-child,#shohiResult th:first-child{min-width:5em}#shohiResult td.num{white-space:normal;word-break:keep-all;overflow-wrap:normal}}
+.tbl-wrap{overflow-x:auto}
+.exp-row{display:grid;grid-template-columns:2fr 1.4fr 1fr auto;gap:6px;margin-bottom:8px;align-items:end}
+.exp-row .f{min-width:0}
+.exp-row .lab{display:block;font-size:.8rem;color:var(--sub);margin:0 0 2px}
+@media (max-width:520px){.exp-row{grid-template-columns:1fr 1fr;grid-template-areas:"name name" "amt pct" "del del";border:1px solid var(--line);border-radius:8px;padding:8px}.exp-row .f-name{grid-area:name}.exp-row .f-amt{grid-area:amt}.exp-row .f-pct{grid-area:pct}.exp-row .e-del{grid-area:del;justify-self:end}}
+.btn{padding:8px 12px;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:6px;cursor:pointer;font-size:.9rem}
+.result{background:var(--res-bg);border-radius:8px;padding:12px;margin-top:14px}
+.big{font-size:1.35rem;font-weight:700}
+small,.small{font-size:.85rem;color:var(--sub)}
+footer{font-size:.85rem;color:var(--sub);margin-top:24px}
+footer a,.cta a{color:var(--accent)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>個人事業の経費・消費税 かんたん計算</h1>
+<p class="lead">家事按分（経費にできる割合）と、消費税の「2割特例・3割特例・簡易課税」の目安を計算します。入力はこのブラウザの中だけで計算し、どこにも送信・保存しません。</p>
+<p class="notice"><strong>ご注意:</strong> このツールは一般的な目安を示すもので、税務の助言ではありません。制度の根拠は2026年時点で確認した内容で、<span class="tag">要確認</span>と付いた項目は最新の公式情報で確かめてください。実際の申告は国税庁の案内や税理士・税務署にご確認ください。<br><strong>計算の前提:</strong> 2026年11月25日時点で確認できた制度（税率は標準10%・軽減8%）に、2026年12月22日時点で確認した「飲食料品の消費税率1%（2027年4月1日〜2029年3月31日、2026年12月14日成立）」を加えて計算しています。成立していない改正案は計算に含めていません。制度は改正されることがあります。最新の国税庁の情報を確認してください。</p>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="anbun">家事按分</button>
+  <button role="tab" aria-selected="false" data-tab="shohi">消費税の特例比較</button>
+</nav>
+
+<!-- ===== 家事按分 ===== -->
+<section id="tab-anbun" class="card">
+<h2>家事按分の計算</h2>
+<p class="small">自宅兼事務所の家賃や電気代、スマホ代など、仕事と私用が混ざる支出を、仕事で使った割合で分けます。経費にできるのは「支出額 × 事業で使った割合」です。</p>
+
+<details>
+<summary>割合の目安を出す（面積・時間）</summary>
+<div class="row">
+  <div><label for="areaBiz">仕事に使う床面積（㎡）</label><input id="areaBiz" type="number" min="0" step="any" inputmode="decimal"></div>
+  <div><label for="areaAll">住まい全体の床面積（㎡）</label><input id="areaAll" type="number" min="0" step="any" inputmode="decimal"></div>
+</div>
+<div class="row">
+  <div><label for="hoursBiz">仕事で使う時間（週あたり）</label><input id="hoursBiz" type="number" min="0" step="any" inputmode="decimal"></div>
+  <div><label for="hoursAll">使う時間の合計（週あたり）</label><input id="hoursAll" type="number" min="0" step="any" inputmode="decimal" placeholder="例: 168（24時間×7日）"></div>
+</div>
+<p id="ratioHint" class="small"></p>
+</details>
+
+<div id="expRows" style="margin-top:12px"></div>
+<button class="btn" id="addRow" type="button">＋ 行を追加</button>
+
+<div class="result" id="anbunResult" aria-live="polite"></div>
+<div class="small">
+<p><strong>経費にできる条件（2026年時点で確認）</strong>: 所得税法施行令第96条では、家事関連費のうち次のどちらかに当たる部分だけが必要経費になります。</p>
+<ul>
+<li>支出の<strong>主たる部分</strong>が業務に必要で、その部分を明らかに区分できる場合。「主たる部分」かどうかは、業務に必要な部分が<strong>50%を超えるか</strong>で判断するのが原則です（所得税基本通達45-2）。</li>
+<li>青色申告の方は、取引の記録などで業務に直接必要だったと明らかにできる部分（50%以下でも可）。</li>
+</ul>
+<p>同通達では、50%以下でも業務に必要な部分を明らかに区分できる場合は、その部分を経費にしてよいとされています。いずれも、割合を<strong>面積・時間・使用量などの合理的な基準で説明できること</strong>が前提です（割合の決め方は法令で一律に決まっていません）。</p>
+<p>出典: 所得税法施行令第96条、国税庁 タックスアンサー No.2210「やさしい必要経費の知識」 https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2210.htm 。<span class="tag">要確認</span> 所得税基本通達45-1・45-2 の原文は未取得のため、公開前に原文で確認します。</p>
+</div>
+</section>
+
+<!-- ===== 消費税 ===== -->
+<section id="tab-shohi" class="card hidden">
+<h2>消費税の特例比較（2割特例・3割特例・簡易課税）</h2>
+<p class="small">インボイス登録をきっかけに課税事業者になった個人事業者向けの目安です。1年分の売上（税込）から、納める消費税（国税＋地方消費税）を<strong>年分ごとに</strong>、使える方式どうしで比べます。2割特例と3割特例は同じ年分に併用できません。</p>
+<div class="row">
+  <div><label for="sales10">標準税率10%の売上（税込・年間・円）</label><input id="sales10" type="number" min="0" step="1" inputmode="numeric" value="5500000"></div>
+  <div><label for="hasFood" style="margin-top:34px"><input id="hasFood" type="checkbox" style="width:auto;margin-right:6px">飲食料品・新聞（軽減税率）の売上がある</label></div>
+</div>
+<div id="foodBox" class="hidden">
+<p class="small" style="margin:8px 0 0">飲食料品の税率は <strong>2027年4月1日〜2029年3月31日は1%</strong>（国0.78%＋地方0.22%）になります。外食（店内飲食）・酒類は10%のまま、定期購読の新聞（週2回以上発行）は8%のままです。2027年・2028年の欄は、空欄なら「2026年分と同じ税抜売上が続く」と仮定した額（欄内の灰色の数字）で計算します。新聞を売る方は、新聞欄に入れると、その分を除いて飲食料品の額を推定します。</p>
+<div class="row">
+  <div><label for="sales8">2026年分: 軽減税率8%の売上（税込・年間・円）</label><input id="sales8" type="number" min="0" step="1" inputmode="numeric" value="0"></div>
+  <div></div>
+</div>
+<div class="row">
+  <div><label for="s27q8">2027年1〜3月: 8%の売上（飲食料品・新聞。税込・円）</label><input id="s27q8" type="number" min="0" step="1" inputmode="numeric"></div>
+  <div><label for="s27r1">2027年4〜12月: 飲食料品の売上（1%・税込・円）</label><input id="s27r1" type="number" min="0" step="1" inputmode="numeric"></div>
+</div>
+<div class="row">
+  <div><label for="s28r1">2028年分: 飲食料品の売上（1%・税込・年間・円）</label><input id="s28r1" type="number" min="0" step="1" inputmode="numeric"></div>
+  <div><label for="news8">（新聞を売る方のみ）2027年4月以降の新聞の売上（8%・税込・年あたり・円）</label><input id="news8" type="number" min="0" step="1" inputmode="numeric" placeholder="空欄なら0"></div>
+</div>
+</div>
+<div class="row">
+  <div><label for="bizType">簡易課税の事業区分</label>
+    <select id="bizType">
+      <option value="1">第1種（卸売業）90%</option>
+      <option value="2">第2種（小売業など）80%</option>
+      <option value="3">第3種（製造業・建設業など）70%</option>
+      <option value="4">第4種（飲食店業など）60%</option>
+      <option value="5" selected>第5種（サービス業など。運輸通信・金融保険・飲食店以外）50%</option>
+      <option value="6">第6種（不動産業）40%</option>
+    </select></div>
+  <div><label for="purch">（任意）本則課税の比較用: 2026年分の仕入・経費の消費税額（円）</label><input id="purch" type="number" min="0" step="1" inputmode="numeric" placeholder="空欄なら本則は省略"></div>
+</div>
+<div class="row">
+  <div><label for="purch27">（任意）2027年分の仕入・経費の消費税額（円）</label><input id="purch27" type="number" min="0" step="1" inputmode="numeric" placeholder="空欄なら本則は省略"></div>
+  <div><label for="purch28">（任意）2028年分の仕入・経費の消費税額（円）</label><input id="purch28" type="number" min="0" step="1" inputmode="numeric" placeholder="空欄なら本則は省略"></div>
+</div>
+<p class="small" style="margin:4px 0 0">本則課税の仕入税額は年分ごとに入れてください。<strong>2027年4月から飲食料品の仕入は1%</strong>になり、税額が大きく下がります（2027年分は1〜3月の8%と4〜12月の1%が混ざります）。飲食店や食品を仕入れて売る方は、2026年分と同じ額を入れると本則が実際より有利に（架空の還付が）出ます。空欄の年分は本則を比較しません。</p>
+<div class="result" id="shohiResult" aria-live="polite"></div>
+<p class="small" style="margin-top:12px" id="deadline"><strong>届出の期限:</strong> 2027年分から簡易課税にするには、2026年分で2割特例を使わない方は原則 2026年12月31日まで（休日でも延びません）に「簡易課税制度選択届出書」の提出が必要でした。2026年分で2割特例を使う方は、2027年分の申告期限（2028年3月31日）までに出せば2027年分から使えます。3割特例は事前の届出不要（申告書に記載）。出典: 国税庁「インボイス制度の見直し」「インボイス制度に関するお知らせ（令和8年9月）」、タックスアンサー No.6629。</p>
+<p class="notice" style="margin-top:12px"><strong>計算の前提:</strong> 2026年12月22日時点の制度で、税率は標準10%・軽減8%、飲食料品は2027年4月1日から1%として計算しています。2029年1〜3月（1%）と4月以降（8%に戻る）はこのツールの対象外です。成立していない改正案は含めていません。制度は改正されることがあります。最新の国税庁の情報を確認してください。</p>
+<div class="small" style="margin-top:12px">
+<p><strong>計算の手順（このツールの方法）</strong>: 税込売上 × 100/110（軽減8%は100/108、1%は100/101）→ 税率ごとに千円未満切捨てで課税標準額 → 国税分は7.8%（8%は6.24%、1%は0.78%）→ 特例・簡易課税の控除額を差し引き → 百円未満切捨て → 地方消費税は国税の22/78（百円未満切捨て）。2割特例・3割特例・簡易課税の控除額は「1%分の売上税額の全額 ＋ それ以外の売上税額 × 80%・70%・みなし仕入率」です。</p>
+<p><strong>根拠（2026年時点で確認）</strong>:</p>
+<ul>
+<li>2割特例: 納付税額＝売上の消費税額×20%。免税事業者がインボイス登録で課税事業者になった場合で、基準期間の課税売上高1,000万円以下のとき。2023年10月1日から2026年9月30日を含む課税期間まで（個人事業者は2023年〜2026年分）。出典: 国税庁「2割特例（インボイス発行事業者となる小規模事業者に対する負担軽減措置）の概要」 https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/invoice_2tokurei.htm</li>
+<li>3割特例: 2割特例の終了後の措置（令和8年度税制改正）。対象は<strong>個人事業者のみ</strong>（法人は不可）で、<strong>2027年分・2028年分</strong>（令和9・10年分）に、基準期間（2年前）の課税売上高が<strong>1,000万円以下</strong>の場合、納付税額＝売上の消費税額×30%。出典: 国税庁「インボイス制度の見直し」 https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/invoice-review/index.htm （上記の2割特例ページにも注記あり）。3割特例は事前の届出が不要で、申告書の所定欄に適用を受ける旨を記載します（国税庁「令和8年度 税制改正特集」）。</li>
+<li>簡易課税のみなし仕入率: 第1種90%・第2種80%・第3種70%・第4種60%・第5種50%・第6種40%。基準期間の課税売上高5,000万円以下で、原則として事前の届出が必要、選んだら2年間は続ける必要があります（例外: 飲食料品を売る事業者は、2027年4月1日を含む課税期間中に不適用届出書を出せば、2年の縛りなく一般課税に戻れます。国税庁Q&A 問3-5）。出典: 国税庁 タックスアンサー No.6505「簡易課税制度」 https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6505.htm 、事業区分は No.6509。</li><li>併用: 2割特例と3割特例は使える年分が別で、<strong>同じ年分に両方は使えません</strong>。各年分は、使える方式の中から1つで計算します。</li>
+<li>飲食料品の税率1%: 2027年4月1日〜2029年3月31日。内訳は消費税0.78%＋地方消費税0.22%。外食・酒類は対象外（10%）、定期購読の新聞は8%のまま。簡易課税では、1%の飲食料品の売上税額と同額を、事業区分に関係なく仕入税額とみなし、それ以外の売上税額にはみなし仕入率を掛けます。2割特例・3割特例も同様（国税庁Q&A 問1-1・問3-6）。本則課税にはこの特例はなく、1%の売上税額から実際の仕入税額を差し引きます。出典: 国税庁「飲食料品の消費税率引下げ特設サイト」 https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/zeiritsuhikisage.htm 、同Q&A（令和8年12月改訂）。<span class="tag">要確認</span> 1%分の課税標準額の千円未満切捨てはQ&Aに明記がなく、8%・10%と同じ扱いとして計算しています。定期供給契約・通信販売の経過措置（8%のまま）は扱っていません。</li>
+<li>端数処理（課税標準額の千円未満、納付税額の百円未満の切捨て）: 国税通則法第118条・第119条。<span class="tag">要確認</span> 実際の申告書では計算の順序・端数処理が様式に従うため、数百円程度ずれることがあります。</li>
+</ul>
+<p><span class="tag">要確認</span> 2割特例を使えない主な場合（一部）: 基準期間の課税売上高が1,000万円を超える年、新設法人などインボイス登録と関係なく課税事業者になる場合、調整対象固定資産などの取得で課税事業者が続く期間 など。すべての条件は網羅していません。詳細は上記の国税庁ページで確認してください。</p>
+</div>
+</section>
+
+<section class="card cta">
+<h2>記録や仕分けを楽にしたい方へ</h2>
+<p class="small">按分や消費税の計算は、日々の記録が整っていると楽になります。作者は、売上・経費台帳の作り方を note にまとめ、領収書の整理をAIで手伝うツール（A07）も公開しています。</p>
+<ul class="small">
+  <li><a href="https://note.com/lively_koala3541/n/n79d0f23576d3" rel="noopener">note: 副業・フリーランス向け 売上・経費台帳（Excel・有料）</a></li>
+  <li><a href="https://github.com/respectbarristerk-tech/keiri-files-mcp" rel="noopener">AI経理ツール（領収書の整理・台帳出力。無料）</a></li>
+</ul>
+</section>
+
+<footer>
+<p>広告なし・外部通信なし。入力した数値はこのページの中だけで使い、送信も保存もしません。</p>
+<p>根拠の確認日: 2026-11-25（2026年時点）、飲食料品1%と届出期限は 2026-12-22。税制は毎年変わるため、最終更新日より後の改正は反映されていません。制度は改正されることがあります。最新の国税庁の情報を確認してください。</p>
+</footer>
+</main>
+
+<script id="calc-logic">
+/* ===== 計算ロジック（DOMに依存しない。test.mjs から読み込んで検証する） ===== */
+var Calc = (function(){
+  function toInt(v){ v = Number(v); return (isFinite(v) && v > 0) ? Math.floor(v) : 0; }
+  function floorTo(n, unit){ return Math.floor(n / unit) * unit; }
+
+  /* 家事按分: 支出額 × 割合(%)。1円未満は切捨て（表示上の扱い） */
+  function toNum(v){ v = Number(v); return (isFinite(v) && v > 0) ? v : 0; }
+  function anbun(amount, ratioPct){
+    var a = toNum(amount);   /* 支出額は切り捨てず、経費にできる額だけ1円未満を切捨て */
+    var r = Number(ratioPct);
+    if (!isFinite(r) || r < 0) r = 0;
+    if (r > 100) r = 100;
+    var biz = Math.floor(a * r / 100 + 1e-9);
+    return { amount: a, ratio: r, business: biz, private: Math.round((a - biz) * 100) / 100 };
+  }
+  function ratioFrom(part, whole){
+    part = Number(part); whole = Number(whole);
+    if (!(whole > 0) || !(part >= 0)) return null;
+    return Math.min(100, Math.round(part / whole * 1000) / 10);
+  }
+
+  /* 売上側の消費税額（国税分）。gross1 は飲食料品1%（2027-04-01〜2029-03-31）の税込売上 */
+  function salesTax(gross10, gross8, gross1){
+    var base10 = floorTo(Math.floor(toInt(gross10) * 100 / 110), 1000);
+    var base8  = floorTo(Math.floor(toInt(gross8) * 100 / 108), 1000);
+    var base1  = floorTo(Math.floor(toInt(gross1) * 100 / 101), 1000);  // 千円未満切捨ては要確認
+    var tax10 = Math.floor(base10 * 78 / 1000);    // 7.8%
+    var tax8  = Math.floor(base8 * 624 / 10000);   // 6.24%
+    var tax1  = Math.floor(base1 * 78 / 10000);    // 0.78%
+    return { base10: base10, base8: base8, base1: base1, tax1: tax1, taxOther: tax10 + tax8, tax: tax10 + tax8 + tax1 };
+  }
+  /* 2割・3割特例・簡易課税の控除額: 1%分は売上税額と同額＋それ以外×割合（国税庁Q&A 問3-6） */
+  function deduction(s, pct){ return s.tax1 + Math.floor(s.taxOther * pct / 100); }
+  /* 2027・2028年分の空欄を埋める推定: 2026年分の8%売上と同じ税抜売上が続くと仮定 */
+  /* news8: 新聞（8%のまま）の年あたり売上。2026年の8%売上から新聞分を除いた額を飲食料品として推定する */
+  function estimateFood(gross8, news8){
+    var g = toInt(gross8), f = Math.max(0, g - toInt(news8));
+    return { q1_8: Math.floor(g * 3 / 12), r1_2027: Math.floor(f * 909 / 1296), r1_2028: Math.floor(f * 101 / 108) };
+  }
+  /* 控除額から納付税額（国税・地方・合計） */
+  function payable(saleTax, deduction){
+    var nat = floorTo(Math.max(0, saleTax - deduction), 100);
+    var loc = floorTo(Math.floor(nat * 22 / 78), 100);
+    return { national: nat, local: loc, total: nat + loc };
+  }
+  /* 本則課税用: 控除が売上税額を超えたら還付（マイナス）を返す。還付額は端数を切り捨てない（要確認） */
+  function payableOrRefund(saleTax, deduction){
+    var d = saleTax - deduction;
+    if (d >= 0) return payable(saleTax, deduction);
+    var loc = -Math.floor(-d * 22 / 78);
+    return { national: d, local: loc, total: d + loc, refund: true };
+  }
+  /* 簡易課税制度選択届出書の期限の案内（日付で切替）。d は "YYYY-MM-DD" */
+  function deadlinePhase(d){
+    if (d <= "2026-12-31") return "before";
+    if (d <= "2027-12-31") return "after2026";
+    if (d <= "2028-03-31") return "after2027";
+    return "later";
+  }
+  var MINASHI = {1:90, 2:80, 3:70, 4:60, 5:50, 6:40};
+
+  function compare(gross10, gross8, bizType, purchaseTax, gross1){
+    bizType = Number(bizType);
+    if (!MINASHI.hasOwnProperty(bizType)) throw new RangeError("事業区分は1〜6で指定してください");
+    var s = salesTax(gross10, gross8, gross1);
+    var r = {
+      sales: s,
+      niwari:   payable(s.tax, deduction(s, 80)),
+      sanwari:  payable(s.tax, deduction(s, 70)),
+      kani:     payable(s.tax, deduction(s, MINASHI[bizType])),
+      minashi:  MINASHI[bizType],
+      honsoku:  null
+    };
+    if (purchaseTax !== null && purchaseTax !== undefined && purchaseTax !== "") {
+      /* 入力は仕入・経費の消費税額（国税＋地方の合計）とみなし、国税分(78/100)を控除。
+         国税の割合は10%・8%・1%のどれも78/100（7.8/10・6.24/8・0.78/1）。本則には1%の同額控除の特例はない */
+      r.honsoku = payableOrRefund(s.tax, Math.floor(toInt(purchaseTax) * 78 / 100));
+    }
+    return r;
+  }
+  return { anbun: anbun, ratioFrom: ratioFrom, salesTax: salesTax, payable: payable, compare: compare, estimateFood: estimateFood, toInt: toInt, payableOrRefund: payableOrRefund, deadlinePhase: deadlinePhase, MINASHI: MINASHI };
+})();
+if (typeof module !== "undefined") module.exports = Calc;
+</script>
+
+<script>
+/* ===== 画面 ===== */
+(function(){
+  if (typeof document === "undefined") return;
+  var yen = function(n){ return n.toLocaleString("ja-JP") + " 円"; };
+  var $ = function(id){ return document.getElementById(id); };
+  // 入力の注意（負数は0円扱い・100億円超は目安の範囲外）
+  function inputWarn(vals){
+    var neg = false, big = false;
+    vals.forEach(function(v){ if (v === "" || v === null || v === undefined) return; v = Number(v); if (v < 0) neg = true; if (v > 1e10) big = true; });
+    var m = [];
+    if (neg) m.push("マイナスの値は0として計算しました。");
+    if (big) m.push("100億円を超える値が入力されています。このツールは個人事業の目安用で、大きすぎる値の結果は参考になりません。");
+    return m.length ? "<p class='notice'>" + m.join("") + "</p>" : "";
+  }
+
+  // タブ
+  document.querySelectorAll("nav.tabs button").forEach(function(b){
+    b.addEventListener("click", function(){
+      document.querySelectorAll("nav.tabs button").forEach(function(x){ x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+      $("tab-anbun").classList.toggle("hidden", b.dataset.tab !== "anbun");
+      $("tab-shohi").classList.toggle("hidden", b.dataset.tab !== "shohi");
+    });
+  });
+
+  // 家事按分
+  var defaults = [["家賃", 960000, 30], ["電気代", 120000, 30], ["スマホ通信費", 60000, 50]];
+  function addRow(name, amt, pct){
+    var d = document.createElement("div");
+    d.className = "exp-row";
+    d.innerHTML = '<div class="f f-name"><span class="lab" aria-hidden="true">費目</span><input aria-label="費目" placeholder="例: 家賃" class="e-name"></div>' +
+      '<div class="f f-amt"><span class="lab" aria-hidden="true">年間の支出額（円）</span><input aria-label="年間の支出額（円）" type="number" min="0" step="1" inputmode="numeric" placeholder="円" class="e-amt"></div>' +
+      '<div class="f f-pct"><span class="lab" aria-hidden="true">事業の割合（%）</span><input aria-label="事業の割合（%）" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="%" class="e-pct"></div>' +
+      '<button type="button" class="btn e-del" aria-label="この行を削除">この行を削除</button>';
+    d.querySelector(".e-name").value = name || "";
+    d.querySelector(".e-amt").value = amt || "";
+    d.querySelector(".e-pct").value = (pct === undefined ? "" : pct);
+    d.querySelector(".e-del").addEventListener("click", function(){ d.remove(); renderAnbun(); });
+    d.addEventListener("input", renderAnbun);
+    $("expRows").appendChild(d);
+  }
+  function renderAnbun(){
+    var rows = $("expRows").querySelectorAll(".exp-row"), html = "", sum = 0, total = 0, low = false, vals = [];
+    rows.forEach(function(r){ vals.push(r.querySelector(".e-amt").value, r.querySelector(".e-pct").value); });
+    html += inputWarn(vals);
+    html += '<div class="tbl-wrap"><table><thead><tr><th>費目</th><th class="num">支出額</th><th class="num">割合</th><th class="num">経費にできる額</th></tr></thead><tbody>';
+    rows.forEach(function(r){
+      var name = r.querySelector(".e-name").value || "（未入力）";
+      var res = Calc.anbun(r.querySelector(".e-amt").value, r.querySelector(".e-pct").value);
+      sum += res.business; total += res.amount;
+      if (res.amount > 0 && res.ratio > 0 && res.ratio <= 50) low = true;
+      html += "<tr><td></td><td class='num'>" + yen(res.amount) + "</td><td class='num'>" + res.ratio + "%" + (res.ratio > 0 && res.ratio <= 50 ? " ※" : "") + "</td><td class='num'>" + yen(res.business) + "</td></tr>";
+    });
+    html += "</tbody></table></div><p>経費にできる額の合計: <span class='big'>" + yen(sum) + "</span><br><small>支出の合計 " + yen(total) + " のうち。残りは私用分（経費にならない）です。</small></p>";
+    if (low) html += "<p class='small'>※ 業務の割合が50%以下の行があります。青色申告の方は記録で業務部分を示せれば経費にできます。白色申告の方は、業務に必要な部分を明らかに区分できる場合に限られます（下の「経費にできる条件」を参照）。</p>";
+    $("anbunResult").innerHTML = html;
+    // 費目名はテキストとして入れる（HTMLとして解釈させない）
+    var cells = $("anbunResult").querySelectorAll("tbody tr td:first-child");
+    rows.forEach(function(r, i){ cells[i].textContent = r.querySelector(".e-name").value || "（未入力）"; });
+  }
+  function renderHint(){
+    var a = Calc.ratioFrom($("areaBiz").value, $("areaAll").value);
+    var h = Calc.ratioFrom($("hoursBiz").value, $("hoursAll").value);
+    var t = [];
+    if (a !== null) t.push("面積の割合: " + a + "%（家賃などの目安）");
+    if (h !== null) t.push("時間の割合: " + h + "%（電気代・通信費などの目安）");
+    $("ratioHint").textContent = t.length ? t.join(" ／ ") + "。上の表の割合に入力してください。" : "";
+  }
+  ["areaBiz","areaAll","hoursBiz","hoursAll"].forEach(function(id){ $(id).addEventListener("input", renderHint); });
+  defaults.forEach(function(d){ addRow(d[0], d[1], d[2]); });
+  $("addRow").addEventListener("click", function(){ addRow(); renderAnbun(); });
+  renderAnbun();
+
+  // 消費税
+  function renderShohi(){
+    var p = $("purch").value, p27 = $("purch27").value, p28 = $("purch28").value, biz = Number($("bizType").value);
+    var purch = (p === "" ? null : p), purch27 = (p27 === "" ? null : p27), purch28 = (p28 === "" ? null : p28);
+    var food = $("hasFood").checked;
+    $("foodBox").classList.toggle("hidden", !food);
+    var g10 = $("sales10").value, g8 = food ? $("sales8").value : 0;
+    var est = Calc.estimateFood(g8, food ? $("news8").value : 0);
+    var fmt = function(n){ return "空欄なら " + n.toLocaleString("ja-JP"); };
+    $("s27q8").placeholder = fmt(est.q1_8); $("s27r1").placeholder = fmt(est.r1_2027); $("s28r1").placeholder = fmt(est.r1_2028);
+    function pick(id, d){ var v = $(id).value; return v === "" ? d : v; }
+    var news = food ? Calc.toInt($("news8").value) : 0;
+    var y26 = Calc.compare(g10, g8, biz, purch, 0);
+    var y27 = Calc.compare(g10, food ? Calc.toInt(pick("s27q8", est.q1_8)) + Math.floor(news * 9 / 12) : 0, biz, purch27, food ? pick("s27r1", est.r1_2027) : 0);
+    var y28 = Calc.compare(g10, news, biz, purch28, food ? pick("s28r1", est.r1_2028) : 0);
+    var inputs = [g10, p, p27, p28];
+    if (food) ["sales8","s27q8","s27r1","s28r1","news8"].forEach(function(id){ inputs.push($(id).value); });
+    var warn = inputWarn(inputs);
+    function amt(n){ return n < 0 ? "還付 " + yen(-n) : yen(n); }
+    function line(label, x, tag){
+      return "<tr><td>" + label + (x.refund ? "（還付の見込み）" : "") + (tag ? ' <span class="tag">要確認</span>' : "") + "</td><td class='num'>" + amt(x.national) + "</td><td class='num'>" + amt(x.local) + "</td><td class='num'><strong>" + amt(x.total) + "</strong></td></tr>";
+    }
+    function block(title, r, special, specialLabel){
+      var opts = [[specialLabel, special], ["簡易課税（みなし仕入率" + r.minashi + "%）", r.kani]];
+      if (r.honsoku) opts.push(["本則課税（概算）", r.honsoku]);
+      var b = r.sales;
+      var s = '<h3 style="font-size:1rem;margin:14px 0 4px">' + title + '</h3>';
+      s += "<p class='small' style='margin:0'>課税標準額: 10%分 " + yen(b.base10) + (food ? "、8%分 " + yen(b.base8) + (b.base1 ? "、1%分 " + yen(b.base1) : "") : "") + " ／ 売上の消費税額（国税分）: " + yen(b.tax) + (b.tax1 ? "（うち1%分 " + yen(b.tax1) + "）" : "") + "</p>";
+      s += '<div class="tbl-wrap"><table><thead><tr><th>方式（どれか1つ）</th><th class="num">国税</th><th class="num">地方消費税</th><th class="num">合計</th></tr></thead><tbody>';
+      opts.forEach(function(o){ s += line(o[0], o[1], o[0].indexOf("本則") === 0); });
+      var best = opts.slice().sort(function(a,b){ return a[1].total - b[1].total; })[0];
+      if (best[1].refund) return s + "</tbody></table></div><p>入力した仕入税額のとおりなら、本則課税で<strong>" + amt(best[1].total) + "の見込み</strong>（概算） <span class='tag'>要確認</span><br><small>仕入税額が売上の税額より多いと本則課税は還付になりますが、このツールでは「最も少ない方式」とは判定しません。還付額は入力した仕入税額だけで出した概算で、端数処理や仕入の条件で変わります。仕入税額がその年分の税率（2027年4月以降の飲食料品は1%）で計算した額か、会計ソフトや専門家の計算で確かめてください。</small></p>";
+      return s + "</tbody></table></div><p>この年分で最も少ないのは: <span class='big'>" + best[0] + "</span>（" + yen(best[1].total) + "）</p>";
+    }
+    var html = block("2026年分まで（2割特例が使える年分）", y26, y26.niwari, "2割特例");
+    if (!food && p27 === p28) {
+      html += block("2027年分・2028年分（個人事業者の3割特例が使える年分）", y27, y27.sanwari, "3割特例");
+    } else if (!food) {
+      html += block("2027年分（個人事業者の3割特例が使える年分）", y27, y27.sanwari, "3割特例");
+      html += block("2028年分（個人事業者の3割特例が使える年分）", y28, y28.sanwari, "3割特例");
+    } else {
+      html += block("2027年分（3割特例が使える年分。4月から飲食料品1%）", y27, y27.sanwari, "3割特例");
+      html += block("2028年分（3割特例が使える年分。飲食料品1%）", y28, y28.sanwari, "3割特例");
+      html += "<p class='small'>1%の飲食料品の売上は、3割特例・簡易課税では売上税額と同額を仕入税額とみなすため、その分の納税は0円になります（国税庁Q&A 問3-6）。本則課税にはこの特例がありません。<span class='tag'>要確認</span> 1%分の課税標準額の千円未満切捨て、定期供給契約・通信販売の経過措置（8%のまま）は未確認・未対応です。</p>";
+    }
+    html += "<p class='small'>同じ売上が続いた場合の比較です。2割特例と3割特例は同じ年分に併用できません。どの方式も、基準期間の課税売上高などの条件を満たし、簡易課税は事前の届出をしている場合に限ります。</p>";
+    if (y26.honsoku || y27.honsoku || y28.honsoku) html += "<p class='small'><span class='tag'>要確認</span> 本則課税の行は、年分ごとに入力した仕入税額（国税＋地方）の78/100を国税分として差し引いただけの概算です（税率ごとの内訳は計算しません）。実際の本則課税では、仕入先のインボイスの保存が必要で、免税事業者からの仕入は経過措置（2026年9月までは80%、2026年10月からは70%、その後も段階的に縮小）でしか控除できません。仕入の内訳・税率ごとの計算はこのツールでは扱っていないため、本則を選ぶかどうかは会計ソフトや専門家の計算で確かめてください。</p>";
+    $("shohiResult").innerHTML = warn + html;
+  }
+  // 届出期限の案内（表示する日の日付で切替）
+  (function(){
+    var t = new Date(), d = t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2);
+    var src = "出典: 国税庁「インボイス制度の見直し」「インボイス制度に関するお知らせ（令和8年9月）」、タックスアンサー No.6629。";
+    var msg = {
+      before: "2027年分から簡易課税にするには、2026年分で2割特例を使わない方は原則 <strong>2026年12月31日まで</strong>（休日でも延びません）に「簡易課税制度選択届出書」の提出が必要です。2026年分で2割特例を使う方は、2027年分の申告期限（2028年3月31日）までに出せば2027年分から使えます。3割特例は事前の届出不要（申告書に記載）。",
+      after2026: "2027年分から簡易課税にする届出の原則の期限（2026年12月31日）は過ぎました。ただし、2026年分で2割特例を使う方は、2027年分の申告期限（2028年3月31日）までに「簡易課税制度選択届出書」を出せば2027年分から使えます。2028年分から簡易課税にするには原則 2027年12月31日までに提出が必要で、2027年分で3割特例を使う方は2028年分の申告期限までに出せば2028年分から使えます。3割特例は事前の届出不要（申告書に記載）。",
+      after2027: "2028年分から簡易課税にする届出の原則の期限（2027年12月31日）は過ぎました。ただし、2027年分で3割特例を使う方は2028年分の申告期限までに、2026年分で2割特例を使い2027年分から簡易課税にする方は2027年分の申告期限（2028年3月31日）までに「簡易課税制度選択届出書」を出せば使えます。3割特例は事前の届出不要（申告書に記載）。",
+      later: "簡易課税制度選択届出書は、原則として使いたい年の前年12月31日まで（休日でも延びません）に提出します。2割特例・3割特例を使った年の翌年分から簡易課税にする場合は、その翌年分の申告期限までに出せば使えます。3割特例は事前の届出不要（申告書に記載）。"
+    }[Calc.deadlinePhase(d)];
+    $("deadline").innerHTML = "<strong>届出の期限:</strong> " + msg + src;
+  })();
+  ["sales10","sales8","bizType","purch","purch27","purch28","hasFood","s27q8","s27r1","s28r1","news8"].forEach(function(id){ $(id).addEventListener("input", renderShohi); $(id).addEventListener("change", renderShohi); });
+  renderShohi();
+})();
+</script>
+</body>
+</html>
