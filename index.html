@@ -45,6 +45,15 @@ small,.small{font-size:.85rem;color:var(--sub)}
 footer{font-size:.85rem;color:var(--sub);margin-top:24px}
 footer a,.cta a{color:var(--accent)}
 .hidden{display:none}
+/* 2026-12-23 候補: 320〜360px の表のはみ出し対策（検証報告 中1・低1） */
+@media (max-width:360px){
+main{padding-left:8px;padding-right:8px}
+.card{padding-left:8px;padding-right:8px}
+#shohiResult table{font-size:.72rem}
+#shohiResult td:first-child,#shohiResult th:first-child{min-width:4.5em}
+.tbl-wrap table th,.tbl-wrap table td{padding-left:2px;padding-right:2px}
+#anbunResult table{font-size:.75rem}
+}
 </style>
 </head>
 <body>
@@ -123,7 +132,8 @@ footer a,.cta a{color:var(--accent)}
       <option value="4">第4種（飲食店業など）60%</option>
       <option value="5" selected>第5種（サービス業など。運輸通信・金融保険・飲食店以外）50%</option>
       <option value="6">第6種（不動産業）40%</option>
-    </select></div>
+    </select>
+    <p class="small" style="margin:4px 0 0">簡易課税の行は、事業区分が1つの場合の目安です。2種類以上の事業がある場合（例: 小売とイートイン）は、区分ごとの計算はできません（1種類が75%以上ならその区分を使える特例があります。1%の飲食料品は除いて判定）。</p></div>
   <div><label for="purch">（任意）本則課税の比較用: 2026年分の仕入・経費の消費税額（円）</label><input id="purch" type="number" min="0" step="1" inputmode="numeric" placeholder="空欄なら本則は省略"></div>
 </div>
 <div class="row">
